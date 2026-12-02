@@ -10,7 +10,7 @@ import (
 	"golang.org/x/text/encoding/charmap"
 )
 
-func ExampleBuffer() {
+func ExampleCustomizer() {
 	const ansi = "\x1b[0m\x1b[5;33;42mHI\x1b[0m"
 
 	// use cga palette with codepage 437
@@ -34,7 +34,7 @@ func ExampleBuffer() {
 	// "<div style=\"color:#c0c0c0;background-color:#000;\"><span style=\"color:#808000;background-color:#008000;\">HI</span></div>"
 }
 
-func ExampleBuffer_codepage() {
+func ExampleCustomizer_codepage() {
 	const ansi = "\x1b[0;34;47m\xae\xaf\x1b[0m"
 	customizer := ansibump.Customizer{
 		Width:       80,

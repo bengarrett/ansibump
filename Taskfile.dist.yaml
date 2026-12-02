@@ -44,7 +44,6 @@ tasks:
     desc: 'Update module dependencies.'
     cmds:
       - go get -u -x ./...
-      - go get -tool go.uber.org/nilaway/cmd/nilaway@latest
       - go mod verify
       - go mod tidy
   test:

@@ -172,6 +172,10 @@ func TestRenderZIIRTXT(t *testing.T) {
 		}
 		be.Err(t, err, nil)
 
+		if b == ansibump.EOF {
+			break
+		}
+
 		if b == 0x1b { // ESC byte
 			cur, err = d.ExportParseCSI(br, cur, &lineWrap)
 			be.Err(t, err, nil)

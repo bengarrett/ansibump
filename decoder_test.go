@@ -1064,3 +1064,21 @@ func TestDecodeUTF8(t *testing.T) {
 		})
 	})
 }
+
+func TestSetModeWrapping(t *testing.T) {
+	t.Parallel()
+	d := NewDecoder(&Customizer{Width: 80})
+	err := d.Decode(strings.NewReader("\x1b[=7hABC\x1b[=7lXYZ"))
+	be.Err(t, err, nil)
+	be.Equal(t, d.Lines(CGA16), []string{`<span style="color:#aaa;">ABCXYZ</span>`})
+}
+
+func TestBoldPreservesColors(t *testing.T) {
+	t.Parallel()
+	d := NewDecoder(&Customizer{Width: 80})
+	err := d.Decode(strings.NewReader("\x1b[1;91mA\x1b[1;38;2;10;20;30mB"))
+	be.Err(t, err, nil)
+	be.Equal(t, d.Lines(CGA16), []string{
+		`<span style="color:#f55;">A</span><span style="color:#0a141e;">B</span>`,
+	})
+}
