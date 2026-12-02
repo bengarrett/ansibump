@@ -15,15 +15,14 @@
           <h1>ANSIbump</h1>
         </div>
         <p class="subtitle">
-          Preview and convert ANSI escape-encoded text and BBS-era ANSI art into
-          HTML fragments or standalone HTML pages. Everything runs locally in
-          your browser via WebAssembly.
+          Preview and convert ANSI escaped text and BBS era ANSI art into HTML
+          fragments or standalone HTML pages. The conversion runs locally in
+          your browser using WebAssembly.
           <a
             href="https://github.com/bengarrett/ansibump"
             target="_blank"
             rel="noopener"
-            >ANSIbump is also available as a terminal app, WASM, and a Go
-            package.</a
+            >ANSIbump is also available as a terminal tool and a Go package.</a
           >
         </p>
         <code id="wasmStatus">Loading WASM...</code>
@@ -62,8 +61,8 @@
               <div class="control-group">
                 <label for="palette">Palette</label>
                 <select id="palette">
-                  <option value="cga" selected>CGA 16 (default)</option>
-                  <option value="xterm">Xterm 16</option>
+                  <option value="cga" selected>VGA (default)</option>
+                  <option value="xterm">Xterm</option>
                   <option value="dp2">Deluxe Paint II</option>
                 </select>
               </div>
@@ -72,50 +71,47 @@
                 <label for="charset">Charset</label>
                 <select id="charset">
                   <option value="cp437" selected>CP437 (default)</option>
-                  <option value="latin1">ISO-8859-1 (Latin-1)</option>
+                  <option value="latin1">Latin-1</option>
                   <option value="utf8">UTF-8</option>
                 </select>
               </div>
 
               <div class="control-group">
-                <label for="blink">Blink (SGR 5)</label>
+                <label for="blink">Blinking text</label>
                 <select id="blink">
                   <option value="off" selected>Off (default)</option>
-                  <option value="blink">Blinking text</option>
-                  <option value="ice">iCE bright background</option>
+                  <option value="blink">On</option>
+                  <option value="ice">iCE colors</option>
                 </select>
               </div>
 
               <div class="control-group">
                 <label for="width">Columns</label>
-                <input
-                  type="number"
-                  id="width"
-                  value="80"
-                  step="1"
-                  min="1"
-                  max="512"
-                />
+                <select id="width">
+                  <option value="160">160</option>
+                  <option value="80" selected>80 (usual)</option>
+                  <option value="40">40</option>
+                </select>
               </div>
 
               <div class="control-group checkbox-group">
                 <label>
                   <input type="checkbox" id="vgaFont" checked />
-                  <span>Use Ac437 IBM VGA 8x16 font</span>
+                  <span>Use IBM VGA 8x16 font</span>
                 </label>
               </div>
 
               <div class="control-group checkbox-group">
                 <label>
                   <input type="checkbox" id="amiga" />
-                  <span>Enable Commodore Amiga parser fixes</span>
+                  <span>Commodore Amiga fixes</span>
                 </label>
               </div>
 
               <div class="control-group checkbox-group">
                 <label>
                   <input type="checkbox" id="strict" />
-                  <span>Strict mode (error on malformed ANSI)</span>
+                  <span>Error on malformed ANSI</span>
                 </label>
               </div>
             </div>
@@ -139,7 +135,10 @@
             <div class="preview-placeholder">
               <p>Upload an ANSI file above to generate an HTML preview.</p>
             </div>
-            <pre id="previewOutput" class="preview-output vga-font hidden"></pre>
+            <pre
+              id="previewOutput"
+              class="preview-output vga-font hidden"
+            ></pre>
           </div>
 
           <div id="resultMeta" class="result-meta hidden">
@@ -181,16 +180,16 @@
 
       <footer>
         <p class="subtitle">
-          Use
+          Use the
           <a
             id="sampleLink"
             href="https://github.com/bengarrett/ansibump/raw/refs/heads/main/testdata/ZII-RTXT"
             data-fetch-url="https://raw.githubusercontent.com/bengarrett/ansibump/main/testdata/ZII-RTXT"
-            >ZII-RTXT</a
+            >RetroTxt logo</a
           >
-          for a quick ANSI sample. Looking for more BBS ANSI art? Try
+          for a quick ANSI sample.<br />Looking for more BBS ANSI art? Try
           <a href="https://defacto2.net/files/ansi">Defacto2</a> and
-          <a href="https://16colo.rs">16colo.rs</a>. Font by
+          <a href="https://16colo.rs">16colo.rs</a>.<br />Font by
           <a href="https://int10h.org/oldschool-pc-fonts/">VileR</a> (CC BY-SA
           4.0).
         </p>

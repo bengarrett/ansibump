@@ -68,6 +68,27 @@ h1 {
   text-decoration: none;
 }
 
+#wasmStatus {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+}
+
+#wasmStatus.ready {
+  color: var(--success);
+  border-color: rgb(34 197 94 / 35%);
+}
+
+#wasmStatus.error {
+  color: var(--danger);
+  border-color: rgb(239 68 68 / 35%);
+}
+
 .grid {
   display: grid;
   grid-template-columns: 1fr;
