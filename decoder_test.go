@@ -378,9 +378,9 @@ func TestCursorHorizontalAbsolute(t *testing.T) {
 		wantX   int
 		wantErr bool
 	}{
-		{"default to col 1", []int{}, false, 1, false},
-		{"explicit col", []int{5}, false, 5, false},
-		{"zero maps to col 1", []int{0}, false, 1, false},
+		{"default to col 1 (index 0)", []int{}, false, 0, false},
+		{"explicit col 5 (index 4)", []int{5}, false, 4, false},
+		{"zero maps to col 1 (index 0)", []int{0}, false, 0, false},
 		{"too many params strict", []int{1, 2}, true, 10, true},
 	}
 	for _, tt := range tests {
@@ -1028,4 +1028,39 @@ func TestRGBHex(t *testing.T) {
 			be.Equal(t, got, tt.want)
 		})
 	}
+}
+
+func TestDecodeUTF8(t *testing.T) {
+	t.Parallel()
+
+	t.Run("multibyte", func(t *testing.T) {
+		t.Parallel()
+		d := NewDecoder(&Customizer{Width: 80, CharSet: nil})
+		err := d.Decode(strings.NewReader("█─é"))
+		be.Err(t, err, nil)
+		be.Equal(t, d.x, 3)
+		be.Equal(t, len(d.buffer), 1)
+		be.Equal(t, d.Lines(CGA16), []string{`<span style="color:#aaa;">█─é</span>`})
+	})
+
+	t.Run("color", func(t *testing.T) {
+		t.Parallel()
+		d := NewDecoder(&Customizer{Width: 80, CharSet: charmap.XUserDefined})
+		err := d.Decode(strings.NewReader("\x1b[31m█\x1b[0m"))
+		be.Err(t, err, nil)
+		be.Equal(t, d.x, 1)
+		be.Equal(t, d.Lines(CGA16), []string{`<span style="color:#a00;">█</span>`})
+	})
+
+	t.Run("wrap", func(t *testing.T) {
+		t.Parallel()
+		d := NewDecoder(&Customizer{Width: 2, CharSet: nil})
+		err := d.Decode(strings.NewReader("███"))
+		be.Err(t, err, nil)
+		be.Equal(t, len(d.buffer), 2)
+		be.Equal(t, d.Lines(CGA16), []string{
+			`<span style="color:#aaa;">██</span>`,
+			`<span style="color:#aaa;">█</span>`,
+		})
+	})
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/bengarrett/ansibump"
 	"github.com/nalgeon/be"
+	"golang.org/x/text/encoding/charmap"
 )
 
 func TestColor(t *testing.T) {
@@ -109,6 +110,7 @@ func TestCustomizer(t *testing.T) {
 
 	custom := ansibump.Customizer{
 		AmigaParser: true,
+		CharSet:     charmap.ISO8859_1,
 	}
 	r := strings.NewReader(s)
 	got, err := custom.String(r)

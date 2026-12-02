@@ -15,6 +15,7 @@ import (
 
 	"github.com/bengarrett/ansibump"
 	"github.com/nalgeon/be"
+	"golang.org/x/text/encoding/charmap"
 )
 
 // Embed the test file directly into the binary.
@@ -178,7 +179,7 @@ func TestRenderZIIRTXT(t *testing.T) {
 			continue
 		}
 
-		canvas.WriteRune(t, rune(b), cur)
+		canvas.WriteRune(t, charmap.CodePage437.DecodeByte(b), cur)
 	}
 
 	rendered := canvas.String(t)
@@ -188,7 +189,7 @@ func TestRenderZIIRTXT(t *testing.T) {
 func TestAnsiToHTMLGolden(t *testing.T) {
 	t.Parallel()
 
-	c := ansibump.Customizer{}
+	c := ansibump.Customizer{CharSet: charmap.CodePage437}
 	r := bytes.NewReader(testAnsiArt)
 	p, err := c.Bytes(r)
 	be.Err(t, err, nil)

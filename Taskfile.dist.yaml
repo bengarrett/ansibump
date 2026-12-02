@@ -9,50 +9,44 @@
 version: '3'
 tasks:
   default:
-    desc: 'Task runner for the helper package.'
+    desc: 'Task runner for the ansibump package.'
     cmds:
       - task --list-all
     silent: true
-  doc:
-    desc: 'Generate and browse the application module documentation.'
+  bench:
+    desc: 'Run the benchmark suite.'
     cmds:
-      - cmd: pkgsite -http localhost:8090
+      - go test -bench=. -benchmem ./...
+  doc:
+    desc: 'Generate and browse the package documentation.'
+    cmds:
+      - pkgsite -http localhost:8090
     silent: true
   lint:
-    silent: false
-    desc: Runs the go formatter and lints the source code.
-    ignore_error: true
+    desc: 'Runs the go formatter and lints the source code.'
     cmds:
       - cmd: clear
         platforms: [linux, darwin, freebsd]
-      - cmd: gci write ./..
-        platforms: [linux]
-      - cmd: go fix ./...
-      - cmd: gofumpt -l -w .
-      - cmd: golangci-lint run -c .golangci.yaml
-  nil:
-    desc: 'Run the static analysis techniques to catch Nil dereferences.'
-    cmds:
-      - go tool nilaway -test=false ./...
+      - go fix ./...
+      - gofumpt -l -w .
+      - golangci-lint run -c .golangci.yaml
   pkg-patch:
     aliases:
       - 'patch'
-    silent: false
-    desc: Update and apply patches to the web server dependencies.
+    desc: 'Update and apply patches to module dependencies.'
     cmds:
-      - cmd: go get -u=patch -x
-      - cmd: go mod verify
-      - cmd: go mod tidy
+      - go get -u=patch -x ./...
+      - go mod verify
+      - go mod tidy
   pkg-update:
     aliases:
       - 'update'
-    silent: false
-    desc: Update the web server dependencies.
+    desc: 'Update module dependencies.'
     cmds:
-      - cmd: go get -u -x
-      - cmd: go get go.uber.org/nilaway/cmd/nilaway@latest
-      - cmd: go mod verify
-      - cmd: go mod tidy
+      - go get -u -x ./...
+      - go get -tool go.uber.org/nilaway/cmd/nilaway@latest
+      - go mod verify
+      - go mod tidy
   test:
     desc: 'Run the test suite.'
     cmds:
@@ -64,4 +58,4 @@ tasks:
   testc:
     desc: 'Run the test suite with coverage output to the browser.'
     cmds:
-      - go test -coverprofile=coverage.out ./... && go tool cover -html=coverage.out
+      - go test -count 1 -coverprofile=/tmp/ansibump-coverage.out ./... && go tool cover -html=/tmp/ansibump-coverage.out

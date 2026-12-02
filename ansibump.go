@@ -77,8 +77,8 @@ const (
 type BlinkMode int
 
 const (
-	BlinkOff  BlinkMode = iota // BlinkOff is used to force no blinking and no iCE colors.
-	BlinkText                  // BlinkText interprets SGR 5 as blinking text (default).
+	BlinkOff  BlinkMode = iota // BlinkOff is used to force no blinking and no iCE colors (default).
+	BlinkText                  // BlinkText interprets SGR 5 as blinking text.
 	BlinkICE                   // BlinkICE interprets SGR 5 as high-intensity / bright background (iCE color support).
 )
 
@@ -414,9 +414,12 @@ func WriteTo(r io.Reader, w io.Writer, width int) (int, error) {
 		return 0, err
 	}
 
+	if w == nil {
+		w = io.Discard
+	}
 	i, err := w.Write(p)
 	if err != nil {
-		return 0, fmt.Errorf("buffer write to: %w", err)
+		return i, fmt.Errorf("buffer write to: %w", err)
 	}
 
 	return i, nil
@@ -524,9 +527,11 @@ func (d *Decoder) Decode(r io.Reader) error { //nolint:funlen
 	cur := defaultAttr(d.palette)
 
 	const substr = "code page"
-	codepage := strings.Contains(strings.ToLower(d.charset.String()), substr)
+	utf8Mode := d.charset == nil || d.charset == charmap.XUserDefined
+	codepage := d.charset != nil && strings.Contains(strings.ToLower(d.charset.String()), substr)
 	lineWrap := false
 	const space = ' '
+	const utf8Lead = 0x80
 
 	for {
 		b, err := br.ReadByte()
@@ -539,6 +544,18 @@ func (d *Decoder) Decode(r io.Reader) error { //nolint:funlen
 		}
 
 		if b >= space {
+			if utf8Mode && b >= utf8Lead {
+				if err := br.UnreadByte(); err != nil {
+					return fmt.Errorf(format, "unread byte", err)
+				}
+				ch, _, err := br.ReadRune()
+				if err != nil {
+					return fmt.Errorf(format, "read rune", err)
+				}
+				d.writeRune(ch, cur)
+
+				continue
+			}
 			d.writeChar(b, cur)
 
 			continue
@@ -594,7 +611,7 @@ func inProgress(cb byte, pip bool, param int) (bool, int) {
 // Only enable line wrapping (ESC[=7h) and disable line wrapping are used (ESC[=7l).
 // Setting graphics and text modes are skipped.
 //
-// [Screen Modes]: https://gist.github.com/ConnerWill/d4b6c776b509add763e17f9f113fd25b<F6>
+// [Screen Modes]: https://gist.github.com/ConnerWill/d4b6c776b509add763e17f9f113fd25b
 func setWrapping(cb byte, linewrap, current bool) bool {
 	if linewrap && cb == 'l' {
 		return false
@@ -776,15 +793,17 @@ func (d *Decoder) CursorPreviousLine(params []int) error {
 // CursorHorizontalAbsolute moves the cursor to column.
 // Attr: CHA.
 func (d *Decoder) CursorHorizontalAbsolute(params []int) error {
+	// Per ECMA-48 (CHA), the column parameter is 1-based (defaulting to 1),
+	// so it is converted to a 0-based index for the internal buffer.
 	if len(params) == 0 {
-		n := 1 // or 0, depending
+		n := 0
 		d.setCursor(&n, nil)
 
 		return nil
 	}
 
 	if len(params) == 1 {
-		n := cursor(params)
+		n := toIndex(params[0])
 		d.setCursor(&n, nil)
 
 		return nil
@@ -882,8 +901,9 @@ func (d *Decoder) EraseInDisplay(params []int) error {
 		}
 
 		if d.x < len(d.currentLine) {
+			blank := cell{Attr: defaultAttr(d.palette), Char: ' '}
 			for i := 0; i <= d.x; i++ {
-				d.currentLine[i] = cell{Attr: defaultAttr(d.palette), Char: ' '}
+				d.currentLine[i] = blank
 			}
 		} else {
 			d.currentLine = d.currentLine[:0]
@@ -941,8 +961,9 @@ func (d *Decoder) EraseInLine(params []int) error {
 
 	case erase1:
 		if d.x < len(d.currentLine) {
+			blank := cell{Attr: defaultAttr(d.palette), Char: ' '}
 			for i := 0; i <= d.x; i++ {
-				d.currentLine[i] = cell{Attr: defaultAttr(d.palette), Char: ' '}
+				d.currentLine[i] = blank
 			}
 		} else {
 			d.currentLine = []cell{}
@@ -1133,9 +1154,9 @@ func (d *Decoder) parseCSI( //nolint:funlen,gocognit
 		}
 		if setmode && (cb == 'h' || cb == 'l') {
 			*lineWrap = setWrapping(cb, linewrp, *lineWrap)
-			setmode = false
 
-			continue
+			// '=7h' and '=7l' are final bytes that terminate the sequence.
+			break
 		}
 		if cb >= '0' && cb <= '9' {
 			paramInProgress, param = inProgress(cb, paramInProgress, param)
@@ -1319,7 +1340,7 @@ func BasicHex(code int, bright bool, pal Palette) string {
 	}
 }
 
-// XtermHex takes a Xterm color code and returns the corresponding RBG values
+// XtermHex takes an Xterm color code and returns the corresponding RGB values
 // as a hexadecimal string.
 //
 // Codes are values between 0 and 255, and any invalid codes return a blank string.
@@ -1443,19 +1464,23 @@ func buildStyle(a Attribute, defaults style) string {
 		fg = defaults.fg
 	}
 	if a.Bold {
-		fg = Bright(fg, defaults.palette)
+		if b := Bright(fg, defaults.palette); b != "" {
+			fg = b
+		}
 	}
 	if a.ICE {
 		if bg == "" {
 			bg = defaults.bg
 		}
-		bg = Bright(bg, defaults.palette)
+		if b := Bright(bg, defaults.palette); b != "" {
+			bg = b
+		}
 	}
 
 	var sb strings.Builder
 	sb.WriteString(fg.FG())
 
-	if bg != "" && bg.BG() != CBlack.BG() {
+	if bg != "" && bg != CBlack {
 		sb.WriteString(bg.BG())
 	}
 
@@ -1467,7 +1492,8 @@ func buildStyle(a Attribute, defaults style) string {
 }
 
 // Bright takes a palette color and swaps it for a lighter variant.
-// For example, Color.CBlack (CGA black) returns Color.CDarkGray (CGA bright black).
+// For example, CBlack (CGA black) returns CDarkGray (CGA bright black).
+// Returns "" if the color has no lighter variant in the palette.
 func Bright(c Color, pal Palette) Color {
 	var palette Colors
 
@@ -1482,14 +1508,8 @@ func Bright(c Color, pal Palette) Color {
 		return ""
 	}
 
-	const size = 16
-	colors := make([]string, size)
-	for i, color := range palette {
-		colors[i] = string(color)
-	}
-
-	match := slices.Index(palette[:], c)
-	if match >= 0 && match <= 7 {
+	match := slices.Index(palette[:8], c)
+	if match >= 0 {
 		return palette[match+8]
 	}
 
@@ -1520,12 +1540,17 @@ func (d *Decoder) newline() {
 	d.setCursor(new(0), new(d.y+1))
 }
 
-// writeChar writes a printable character at the cursor location using the given attribute.
+// writeChar writes a printable byte at the cursor location using the given attribute.
 func (d *Decoder) writeChar(b byte, attr Attribute) {
 	ch := rune(b)
 	if d.charset != nil && d.charset != charmap.XUserDefined {
 		ch = d.charset.DecodeByte(b)
 	}
+	d.writeRune(ch, attr)
+}
+
+// writeRune writes a rune at the cursor location using the given attribute.
+func (d *Decoder) writeRune(ch rune, attr Attribute) {
 	d.ensureLine(d.y)
 
 	// pad the line if the cursor jumped ahead
