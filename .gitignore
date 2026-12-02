@@ -17,3 +17,6 @@ coverage.*
 
 # env file
 .env
+
+# GoReleaser dist directory
+.dist/

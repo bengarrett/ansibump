@@ -1,0 +1,46 @@
+# GoReleaser configuration
+# https://goreleaser.com
+# .goreleaser.yaml
+#
+version: 2
+report_sizes: true
+project_name: ansibump
+dist: './.dist' # make dist into hidden directory, avoiding cluttering the project root
+before:
+  hooks:
+    - go mod tidy
+builds:
+  - id: ansibump
+    main: ./cmd/ansibump
+    binary: ansibump
+    env:
+      - CGO_ENABLED=0
+    targets:
+      - darwin_amd64_v1 # apple intel
+      - darwin_arm64_v8.0 # apple silicon
+      - freebsd_amd64_v1
+      - linux_amd64_v1
+      - windows_amd64_v1
+archives:
+  - id: ansibump
+    name_template: >-
+      ansibump_ {{- if eq .Os "darwin" }} {{- if .Arm64 }}apple_silicon{{ else }}apple_intel_cpu{{ end }} {{- else }}{{ .Os }}{{ end -}}
+    files:
+      - none*
+    formats: ['gz']
+    format_overrides:
+      - goos: windows
+        formats: ['zip']
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+upx:
+  - enabled: false
+release:
+  footer: >-
+    ---
+
+    Released by [GoReleaser](https://github.com/goreleaser/goreleaser).
