@@ -303,30 +303,76 @@ func determine(input, flagOut string, arg ...string) string {
 	return input + ".html"
 }
 
+func buildCustomizer(fl *flags) (ansibump.Customizer, error) {
+	pal, err := parsePalette(fl.palette)
+	if err != nil {
+		return ansibump.Customizer{}, err
+	}
+	cs, err := parseCharset(fl.charset)
+	if err != nil {
+		return ansibump.Customizer{}, err
+	}
+	bm, err := parseBlink(fl.blink)
+	if err != nil {
+		return ansibump.Customizer{}, err
+	}
+
+	return ansibump.Customizer{
+		Width:       fl.width,
+		AmigaParser: fl.amiga,
+		Strict:      fl.strict,
+		Color:       pal,
+		Blink:       bm,
+		CharSet:     cs,
+	}, nil
+}
+
+func writeOutput(output string, fragment []byte, blinkCSS bool, fl *flags) error {
+	const perm = 0o600
+	wf, err := os.OpenFile(filepath.Clean(output),
+		os.O_RDWR|os.O_CREATE|os.O_TRUNC, perm)
+	if err != nil {
+		return fmt.Errorf("open output: %w", err)
+	}
+
+	var writeErr error
+	if fl.fragment {
+		_, err := wf.Write(fragment)
+		if err != nil {
+			writeErr = fmt.Errorf("write fragment: %w", err)
+		}
+	} else {
+		writeErr = writePage(wf, fragment, blinkCSS, fl.embedFont)
+	}
+	if writeErr != nil {
+		_ = wf.Close()
+
+		return writeErr
+	}
+	err = wf.Close()
+	if err != nil {
+		return fmt.Errorf("close writer: %w", err)
+	}
+
+	return nil
+}
+
 func execute(w io.Writer, input, output string, fl *flags) error {
-	pal, pErr := parsePalette(fl.palette)
-	if pErr != nil {
-		return pErr
-	}
-	cs, cErr := parseCharset(fl.charset)
-	if cErr != nil {
-		return cErr
-	}
-	bm, bErr := parseBlink(fl.blink)
-	if bErr != nil {
-		return bErr
+	cust, err := buildCustomizer(fl)
+	if err != nil {
+		return err
 	}
 
 	if fl.noOW {
-		_, err := os.Stat(filepath.Clean(output))
-		if err == nil || !errors.Is(err, os.ErrNotExist) {
+		_, statErr := os.Stat(filepath.Clean(output))
+		if statErr == nil || !errors.Is(statErr, os.ErrNotExist) {
 			return fmt.Errorf("no overwrite: %w", errOutput)
 		}
 	}
 
-	f, oErr := os.Open(filepath.Clean(input))
-	if oErr != nil {
-		return fmt.Errorf("open input: %w", oErr)
+	f, err := os.Open(filepath.Clean(input))
+	if err != nil {
+		return fmt.Errorf("open input: %w", err)
 	}
 	defer func() {
 		_ = f.Close()
@@ -336,46 +382,17 @@ func execute(w io.Writer, input, output string, fl *flags) error {
 		filepath.Base(input), filepath.Base(output))
 
 	start := time.Now()
-	cust := ansibump.Customizer{
-		Width:       fl.width,
-		AmigaParser: fl.amiga,
-		Strict:      fl.strict,
-		Color:       pal,
-		Blink:       bm,
-		CharSet:     cs,
-	}
-	fragment, dErr := cust.Bytes(f)
-	if dErr != nil {
-		return fmt.Errorf("decode: %w", dErr)
+	fragment, err := cust.Bytes(f)
+	if err != nil {
+		return fmt.Errorf("decode: %w", err)
 	}
 
-	const perm = 0o600
-	wf, wErr := os.OpenFile(filepath.Clean(output),
-		os.O_RDWR|os.O_CREATE|os.O_TRUNC, perm)
-	if wErr != nil {
-		return fmt.Errorf("open output: %w", wErr)
+	err = writeOutput(output, fragment, cust.Blink == ansibump.BlinkText, fl)
+	if err != nil {
+		return err
 	}
 
-	if fl.fragment {
-		if _, err := wf.Write(fragment); err != nil {
-			_ = wf.Close()
-
-			return fmt.Errorf("write fragment: %w", err)
-		}
-	} else {
-		if err := writePage(wf, fragment, bm == ansibump.BlinkText, fl.embedFont); err != nil {
-			_ = wf.Close()
-
-			return err
-		}
-	}
-	if cErr := wf.Close(); cErr != nil {
-		return fmt.Errorf("close writer: %w", cErr)
-	}
-
-	elapsed := time.Since(start)
-
-	reportFinished(w, output, elapsed)
+	reportFinished(w, output, time.Since(start))
 
 	return nil
 }
@@ -384,6 +401,9 @@ func writePage(w io.Writer, fragment []byte, blinkCSS, embedFont bool) error {
 	var css strings.Builder
 	if embedFont {
 		encoded := base64.StdEncoding.EncodeToString(ibmVGAFont)
+		css.WriteString("/* Font: Ac437 IBM VGA 8x16 by VileR " +
+			"(https://int10h.org/oldschool-pc-fonts/), licensed under CC BY-SA 4.0 " +
+			"(https://creativecommons.org/licenses/by-sa/4.0/) */\n")
 		css.WriteString("@font-face{font-family:'Ac437 IBM VGA 8x16';src:url(data:font/woff2;base64,")
 		css.WriteString(encoded)
 		css.WriteString(") format('woff2');}\n")
@@ -401,7 +421,8 @@ func writePage(w io.Writer, fragment []byte, blinkCSS, embedFont bool) error {
 		css.WriteString(".ansi-blink{animation:ansi-blink 1s step-end infinite;}\n")
 	}
 
-	_, err := fmt.Fprintf(w, "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<style>\n%s</style>\n</head>\n<body>\n<pre>%s</pre>\n</body>\n</html>\n",
+	_, err := fmt.Fprintf(w, "<!DOCTYPE html>\n<html>\n<head>\n"+
+		"<meta charset=\"utf-8\">\n<style>\n%s</style>\n</head>\n<body>\n<pre>%s</pre>\n</body>\n</html>\n",
 		css.String(), fragment)
 	if err != nil {
 		return fmt.Errorf("write page: %w", err)

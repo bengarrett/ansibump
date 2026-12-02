@@ -20,3 +20,4 @@ coverage.*
 
 # GoReleaser dist directory
 .dist/
+ansibump

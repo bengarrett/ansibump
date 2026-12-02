@@ -513,7 +513,7 @@ func (d *Decoder) Lines(pal Palette) []string {
 }
 
 // Decode reads bytes from r and interprets ANSI sequences, updating the buffer.
-func (d *Decoder) Decode(r io.Reader) error { //nolint:funlen
+func (d *Decoder) Decode(r io.Reader) error {
 	const format = "decoder decode %s: %w"
 	if d.amigaParser {
 		var err error
@@ -530,13 +530,11 @@ func (d *Decoder) Decode(r io.Reader) error { //nolint:funlen
 	utf8Mode := d.charset == nil || d.charset == charmap.XUserDefined
 	codepage := d.charset != nil && strings.Contains(strings.ToLower(d.charset.String()), substr)
 	lineWrap := false
-	const space = ' '
-	const utf8Lead = 0x80
 
 	for {
 		b, err := br.ReadByte()
 		if err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return nil
 			}
 
@@ -544,49 +542,20 @@ func (d *Decoder) Decode(r io.Reader) error { //nolint:funlen
 		}
 
 		if b >= space {
-			if utf8Mode && b >= utf8Lead {
-				if err := br.UnreadByte(); err != nil {
-					return fmt.Errorf(format, "unread byte", err)
-				}
-				ch, _, err := br.ReadRune()
-				if err != nil {
-					return fmt.Errorf(format, "read rune", err)
-				}
-				d.writeRune(ch, cur)
-
-				continue
+			err := d.decodePrintable(br, b, cur, utf8Mode)
+			if err != nil {
+				return err
 			}
-			d.writeChar(b, cur)
 
 			continue
 		}
 
-		switch b {
-		case '\n':
-			if !lineWrap {
-				d.newline()
-			}
-		case '\r', NUL:
-			// ignore
-		case EOF:
+		done, err := d.decodeControl(br, b, &cur, &lineWrap, codepage)
+		if err != nil {
+			return err
+		}
+		if done {
 			return nil
-		case ESC:
-			newAttr, err := d.parseCSI(br, cur, &lineWrap)
-			if err != nil {
-				return err
-			}
-			cur = newAttr
-		default:
-			switch {
-			case codepage:
-				d.writeChar(b, cur)
-			case d.strict:
-				const format = "%w: 0x%02x"
-
-				return fmt.Errorf(format, ErrUnknownCtr, b)
-			default:
-				d.writeChar(space, cur)
-			}
 		}
 	}
 }
@@ -1180,6 +1149,61 @@ func (d *Decoder) parseCSI( //nolint:funlen,gocognit
 	}
 
 	return cur, nil
+}
+
+func (d *Decoder) decodePrintable(br *bufio.Reader, b byte, cur Attribute, utf8Mode bool) error {
+	const (
+		format   = "decoder decode %s: %w"
+		utf8Lead = 0x80
+	)
+	if utf8Mode && b >= utf8Lead {
+		err := br.UnreadByte()
+		if err != nil {
+			return fmt.Errorf(format, "unread byte", err)
+		}
+		ch, _, err := br.ReadRune()
+		if err != nil {
+			return fmt.Errorf(format, "read rune", err)
+		}
+		d.writeRune(ch, cur)
+
+		return nil
+	}
+	d.writeChar(b, cur)
+
+	return nil
+}
+
+func (d *Decoder) decodeControl(
+	br *bufio.Reader, b byte, cur *Attribute, lineWrap *bool, codepage bool,
+) (bool, error) {
+	switch b {
+	case '\n':
+		if !*lineWrap {
+			d.newline()
+		}
+	case '\r', NUL:
+		// ignore
+	case EOF:
+		return true, nil
+	case ESC:
+		newAttr, err := d.parseCSI(br, *cur, lineWrap)
+		if err != nil {
+			return false, err
+		}
+		*cur = newAttr
+	default:
+		switch {
+		case codepage:
+			d.writeChar(b, *cur)
+		case d.strict:
+			return false, fmt.Errorf("%w: 0x%02x", ErrUnknownCtr, b)
+		default:
+			d.writeChar(space, *cur)
+		}
+	}
+
+	return false, nil
 }
 
 // defaultAttr returns the default Attribute (no formatting and default foreground color).

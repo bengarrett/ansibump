@@ -225,7 +225,7 @@ func TestGolden(t *testing.T) {
 			goldenPath := filepath.Join("testdata", tt.golden)
 			if *update {
 				be.Err(t, os.MkdirAll(filepath.Dir(goldenPath), 0o750), nil)
-				be.Err(t, os.WriteFile(goldenPath, got, 0o600), nil)
+				be.Err(t, os.WriteFile(goldenPath, got, 0o600), nil) //nolint:gosec
 
 				return
 			}

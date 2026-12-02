@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ANSIbump</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="wasm_exec.js"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="header-title">
+          <h1>ANSIbump</h1>
+        </div>
+        <p class="subtitle">
+          Preview and convert ANSI escape-encoded text and BBS-era ANSI art into
+          HTML fragments or standalone HTML pages. Everything runs locally in
+          your browser via WebAssembly.
+          <a
+            href="https://github.com/bengarrett/ansibump"
+            target="_blank"
+            rel="noopener"
+            >ANSIbump is also available as a terminal app, WASM, and a Go
+            package.</a
+          >
+        </p>
+        <code id="wasmStatus">Loading WASM...</code>
+      </header>
+
+      <main class="grid">
+        <section class="card input-section">
+          <form id="ansibumpForm">
+            <h2>Select</h2>
+            <div id="dropzone" class="dropzone">
+              <input type="file" id="filePicker" />
+              <div class="dropzone-prompt">
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  width="36"
+                  height="36"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"
+                  />
+                </svg>
+                <p>
+                  <strong><span class="browse-link">Browse</span>,</strong>
+                  or drag &amp; drop an ANSI file
+                </p>
+              </div>
+              <div id="selectedFileInfo" class="file-info hidden"></div>
+            </div>
+            <br />
+            <h2>Configure</h2>
+            <div class="controls-grid">
+              <div class="control-group">
+                <label for="palette">Palette</label>
+                <select id="palette">
+                  <option value="cga" selected>CGA 16 (default)</option>
+                  <option value="xterm">Xterm 16</option>
+                  <option value="dp2">Deluxe Paint II</option>
+                </select>
+              </div>
+
+              <div class="control-group">
+                <label for="charset">Charset</label>
+                <select id="charset">
+                  <option value="cp437" selected>CP437 (default)</option>
+                  <option value="latin1">ISO-8859-1 (Latin-1)</option>
+                  <option value="utf8">UTF-8</option>
+                </select>
+              </div>
+
+              <div class="control-group">
+                <label for="blink">Blink (SGR 5)</label>
+                <select id="blink">
+                  <option value="off" selected>Off (default)</option>
+                  <option value="blink">Blinking text</option>
+                  <option value="ice">iCE bright background</option>
+                </select>
+              </div>
+
+              <div class="control-group">
+                <label for="width">Columns</label>
+                <input
+                  type="number"
+                  id="width"
+                  value="80"
+                  step="1"
+                  min="1"
+                  max="512"
+                />
+              </div>
+
+              <div class="control-group checkbox-group">
+                <label>
+                  <input type="checkbox" id="vgaFont" checked />
+                  <span>Use Ac437 IBM VGA 8x16 font</span>
+                </label>
+              </div>
+
+              <div class="control-group checkbox-group">
+                <label>
+                  <input type="checkbox" id="amiga" />
+                  <span>Enable Commodore Amiga parser fixes</span>
+                </label>
+              </div>
+
+              <div class="control-group checkbox-group">
+                <label>
+                  <input type="checkbox" id="strict" />
+                  <span>Strict mode (error on malformed ANSI)</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="reset" id="resetBtn" class="btn btn-secondary">
+                Reset
+              </button>
+            </div>
+            <div id="statusMessage" class="status-message hidden"></div>
+          </form>
+        </section>
+
+        <section class="card preview-section">
+          <h2>Preview and download</h2>
+          <div id="previewContainer" class="preview-container empty">
+            <div id="previewLoading" class="preview-loading hidden">
+              <div class="spinner"></div>
+              <p>Rendering HTML&hellip;</p>
+            </div>
+            <div class="preview-placeholder">
+              <p>Upload an ANSI file above to generate an HTML preview.</p>
+            </div>
+            <pre id="previewOutput" class="preview-output vga-font hidden"></pre>
+          </div>
+
+          <div id="resultMeta" class="result-meta hidden">
+            <div class="meta-row">
+              <span>Input size:</span> <strong id="metaInputSize">-</strong>
+            </div>
+            <div class="meta-row">
+              <span>HTML size:</span> <strong id="metaHtmlSize">-</strong>
+            </div>
+            <div class="meta-row">
+              <span>Render time:</span> <strong id="metaTime">-</strong>
+            </div>
+            <div class="download-actions">
+              <a
+                id="downloadPageBtn"
+                class="btn btn-success"
+                download="ansibump.html"
+              >
+                Download .html page
+              </a>
+              <a
+                id="downloadFragmentBtn"
+                class="btn btn-secondary"
+                download="ansibump-fragment.html"
+              >
+                Download &lt;div&gt; fragment
+              </a>
+              <button
+                type="button"
+                id="selectTextBtn"
+                class="btn btn-secondary"
+              >
+                Select all text
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <p class="subtitle">
+          Use
+          <a
+            id="sampleLink"
+            href="https://github.com/bengarrett/ansibump/raw/refs/heads/main/testdata/ZII-RTXT"
+            data-fetch-url="https://raw.githubusercontent.com/bengarrett/ansibump/main/testdata/ZII-RTXT"
+            >ZII-RTXT</a
+          >
+          for a quick ANSI sample. Looking for more BBS ANSI art? Try
+          <a href="https://defacto2.net/files/ansi">Defacto2</a> and
+          <a href="https://16colo.rs">16colo.rs</a>. Font by
+          <a href="https://int10h.org/oldschool-pc-fonts/">VileR</a> (CC BY-SA
+          4.0).
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

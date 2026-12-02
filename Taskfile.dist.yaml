@@ -7,6 +7,9 @@
 # $ task --list
 #
 version: '3'
+vars:
+  VER:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo devel
 tasks:
   default:
     desc: 'Task runner for the ansibump package.'
@@ -16,7 +19,11 @@ tasks:
   bench:
     desc: 'Run the benchmark suite.'
     cmds:
-      - go test -bench=. -benchmem ./...
+      - go test -run=^$ -bench=. -benchmem ./...
+  build:
+    desc: 'Build the ansibump binary.'
+    cmds:
+      - go build -v -trimpath -ldflags="-s -w -X main.version={{.VER}}" -o ansibump ./cmd/ansibump
   doc:
     desc: 'Generate and browse the package documentation.'
     cmds:
@@ -58,3 +65,14 @@ tasks:
     desc: 'Run the test suite with coverage output to the browser.'
     cmds:
       - go test -count 1 -coverprofile=/tmp/ansibump-coverage.out ./... && go tool cover -html=/tmp/ansibump-coverage.out
+  wasm:
+    desc: 'Build the WebAssembly binary and copy wasm_exec.js into web/.'
+    cmds:
+      - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/wasm_exec.js
+      - GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w -X main.version={{.VER}}" -o web/ansibump-web.wasm ./cmd/ansibump-web
+  web:
+    desc: 'Build the WebAssembly binary and serve web/ locally.'
+    deps:
+      - wasm
+    cmds:
+      - go run web/serve.go
