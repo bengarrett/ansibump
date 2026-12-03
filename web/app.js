@@ -92,12 +92,32 @@
       const ver = formatVersion();
       wasmStatus.textContent = ver ? `Ready ${ver}` : "Ready";
       wasmStatus.classList.add("ready");
-      if (currentFileBytes) triggerConvert();
+      if (currentFileBytes) {
+        triggerConvert();
+      } else {
+        loadDefaultSample();
+      }
     } catch (err) {
       console.error("WASM load error:", err);
       wasmStatus.textContent = "WASM Failed";
       wasmStatus.classList.add("error");
       showStatus("Could not load WebAssembly module: " + err.message, "error");
+    }
+  }
+
+  async function loadDefaultSample() {
+    try {
+      const response = await fetch("ZII-RTXT");
+      if (!response.ok) return;
+      const buf = await response.arrayBuffer();
+      if (currentFileBytes) return;
+      currentFileName = "ZII-RTXT";
+      currentFileBytes = new Uint8Array(buf);
+      selectedFileInfo.textContent = `Sample: ZII-RTXT (${formatBytes(currentFileBytes.length)})`;
+      selectedFileInfo.classList.remove("hidden");
+      triggerConvert();
+    } catch {
+      // ignore if sample cannot be loaded
     }
   }
 
