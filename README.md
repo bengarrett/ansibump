@@ -4,6 +4,8 @@
 
 ANSIbump takes text encoded with ANSI escape codes and transforms it into an HTML fragment for use in a template or webpage.
 
+You can try it out in your browser using the web port at [bengarrett.github.io/ansibump](https://bengarrett.github.io/ansibump/).
+
 See the [reference documentation](https://pkg.go.dev/github.com/bengarrett/ansibump) for usage and examples, including changing the character sets and the color palette.
 
 ANSIbump was created for and is in use on the website archive Defacto2, home to [thousands of ANSI](https://defacto2.net/files/ansi) texts and artworks that are now rendered in HTML.
