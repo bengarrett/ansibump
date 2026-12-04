@@ -15,18 +15,18 @@ ANSIbump was created for and is in use on the website archive Defacto2, home to 
 
 #### Example
 
-The colorisation of a [Defacto2 ad](testdata/defacto2.ans) with it also transformed into HTML.
+A [Defacto2 ad](testdata/defacto2.ans) ANSI and a snippet of it transformed to HTML.
 
 ![Defacto2 ansi](testdata/defacto2.png)
 
 ```html
 <pre><div style="color:#aaa;background-color:#000;">
-<span style="color:#aaa;">      </span><span style="color:#555;">·      </span><span style="color:#f55;">▒██▀ </span><span style="color:#a50;">▀       </span><span style="color:#ff5;">▒██▀ </span><span style="color:#5f5;">▀              </span><span style="color:#5ff;">▀ ▀</span><span style="color:#55f;">▒██             </span><span style="color:#fff;">▀ ▀███ </span><span style="color:#555;">·</span>
-<span style="color:#555;">      : </span><span style="color:#f55;">▒██▀ ▓██ </span><span style="color:#a50;">▒██▀▀██▓ </span><span style="color:#ff5;">▓██▀▀</span><span style="color:#5f5;">▒██▀▀███ </span><span style="color:#5ff;">▒██▀▀██▓ </span><span style="color:#55f;">▓██▀ </span><span style="color:#f5f;">▒██▀▀███ </span><span style="color:#fff;">▒██▀▀▀▀▀ </span><span style="color:#555;">:</span>
-<span style="color:#555;"> · ··─┼─</span><span style="color:#f55;">▓██</span><span style="color:#555;">──</span><span style="color:#f55;">███</span><span style="color:#555;">─</span><span style="color:#a50;">▓██</span><span style="color:#555;">─</span><span style="color:#a50;">▄███</span><span style="color:#555;">─</span><span style="color:#ff5;">███</span><span style="color:#555;">──</span><span style="color:#5f5;">▓██</span><span style="color:#555;">──</span><span style="color:#5f5;">███</span><span style="color:#555;">─</span><span style="color:#5ff;">▓██</span><span style="color:#555;">──────</span><span style="color:#55f;">███</span><span style="color:#555;">──</span><span style="color:#f5f;">▓██</span><span style="color:#555;">──</span><span style="color:#f5f;">███</span><span style="color:#555;">─</span><span style="color:#fff;">▓██</span><span style="color:#555;">──</span><span style="color:#fff;">███</span><span style="color:#555;">─┼─·· ·</span>
-<span style="color:#555;">      │ </span><span style="color:#f55;">███▄▄██▓ </span><span style="color:#a50;">███▄▄▄▄▄▄</span><span style="color:#ff5;">██▓  </span><span style="color:#5f5;">███▄ ███▄</span><span style="color:#5ff;">███▄▄███ </span><span style="color:#55f;">███▄▄</span><span style="color:#f5f;">███▄ ███▄</span><span style="color:#fff;">███▄▄███ </span><span style="color:#555;">│</span>
-<span style="color:#555;">· ··──┼─────────··                </span><span style="color:#aaa;">defacto2.net               </span><span style="color:#555;">··─────────┼──·· ·</span>
-<span style="color:#555;">      │                                                                 :</span></div></pre>
+  ...
+<span style="color:#f55;">▒██▀ ▓██ </span>
+<span style="color:#f55;">▓██</span>
+<span style="color:#f55;">███▄▄██▓ </span>
+  ...
+</div></pre>
 ```
 
 #### Terminal
@@ -41,13 +41,13 @@ cd ansibump
 go build ./cmd/ansibump
 
 # Convert an ANSI file to a standalone HTML page (<input>.html)
-ansibump file.ans
+./ansibump file.ans
 
 # Embed the IBM VGA font into the HTML page
-ansibump -embed-font file.ans preview.html
+./ansibump -embed-font file.ans preview.html
 
 # Output only the <div> fragment with Xterm palette and UTF-8 charset
-ansibump -palette xterm -charset utf8 -fragment file.ans out.html
+./ansibump -palette xterm -charset utf8 -fragment file.ans out.html
 ```
 
 #### Go quick usage
