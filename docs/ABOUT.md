@@ -1,4 +1,4 @@
-# Prompt coding
+# About the coding
 
 ANSIbump was originally prompt coded on October 26, 2025 with GPT-5 mini using the following prompt:
 

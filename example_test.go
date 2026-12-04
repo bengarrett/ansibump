@@ -57,6 +57,26 @@ func ExampleCustomizer_codepage() {
 	// "<div style=\"color:#aaa;background-color:#000;\"><span style=\"color:#00a;background-color:#aaa;\">®¯</span></div>"
 }
 
+func ExampleCustomizer_blink() {
+	const ansi = "\x1b[41;5mHI\x1b[0m"
+	customizer := ansibump.Customizer{
+		Width:   80,
+		Color:   ansibump.CGA16,
+		CharSet: charmap.CodePage437,
+		Blink:   ansibump.BlinkText,
+	}
+	// blinking text
+	s, _ := customizer.String(strings.NewReader(ansi))
+	fmt.Printf("%q\n", s)
+
+	// iCE bright background
+	customizer.Blink = ansibump.BlinkICE
+	s, _ = customizer.String(strings.NewReader(ansi))
+	fmt.Printf("%q\n", s)
+	// Output: "<div style=\"color:#aaa;background-color:#000;\"><span class=\"ansi-blink\" style=\"color:#aaa;background-color:#a00;\">HI</span></div>"
+	// "<div style=\"color:#aaa;background-color:#000;\"><span style=\"color:#aaa;background-color:#f55;\">HI</span></div>"
+}
+
 func ExampleBytes() {
 	const ansi = "\x1b[0m\x1b[5;30;42mHI\x1b[0m"
 	r := strings.NewReader(ansi)

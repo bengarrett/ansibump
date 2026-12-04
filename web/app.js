@@ -25,7 +25,7 @@
   const downloadPageBtn = document.getElementById("downloadPageBtn");
   const downloadFragmentBtn = document.getElementById("downloadFragmentBtn");
   const selectTextBtn = document.getElementById("selectTextBtn");
-  const sampleLink = document.getElementById("sampleLink");
+  const sampleLinks = document.querySelectorAll(".sample-link");
 
   function formatBytes(bytes) {
     if (bytes < 1024) return bytes + " B";
@@ -166,40 +166,42 @@
     }
   });
 
-  if (sampleLink) {
+  if (sampleLinks.length > 0) {
     let loadingSample = false;
-    sampleLink.addEventListener("click", async (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      if (loadingSample) return;
-      loadingSample = true;
+    sampleLinks.forEach((link) => {
+      link.addEventListener("click", async (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (loadingSample) return;
+        loadingSample = true;
 
-      try {
-        const fetchUrl = sampleLink.dataset.fetchUrl || sampleLink.href;
-        const response = await fetch(fetchUrl);
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+        try {
+          const fetchUrl = link.dataset.fetchUrl || link.href;
+          const response = await fetch(fetchUrl);
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const blob = await response.blob();
+          const fileName = link.dataset.fileName || link.textContent.trim() || "ZII-RTXT";
+          const file = new File([blob], fileName, {
+            type: blob.type || "application/octet-stream",
+          });
+
+          if (typeof DataTransfer !== "undefined") {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            filePicker.files = dt.files;
+          }
+
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          handleFile(file);
+        } catch {
+          window.location.assign(link.href);
+        } finally {
+          loadingSample = false;
         }
-
-        const blob = await response.blob();
-        const fileName = sampleLink.textContent.trim() || "ZII-RTXT";
-        const file = new File([blob], fileName, {
-          type: blob.type || "application/octet-stream",
-        });
-
-        if (typeof DataTransfer !== "undefined") {
-          const dt = new DataTransfer();
-          dt.items.add(file);
-          filePicker.files = dt.files;
-        }
-
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        handleFile(file);
-      } catch {
-        window.location.assign(sampleLink.href);
-      } finally {
-        loadingSample = false;
-      }
+      });
     });
   }
 
